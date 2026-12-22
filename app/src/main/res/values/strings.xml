@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Save Me</string>
+    <string name="channel_guard">حالة الاستعداد</string>
+    <string name="channel_alert">تنبيه طارئ</string>
+    <string name="channel_general">إشعارات عامة</string>
+</resources>

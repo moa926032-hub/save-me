@@ -1,0 +1,5 @@
+-keep class org.maplibre.** { *; }
+-dontwarn org.maplibre.**
+-keep class com.mo.saveme.** { *; }
+-dontwarn okhttp3.**
+-dontwarn org.conscrypt.**
