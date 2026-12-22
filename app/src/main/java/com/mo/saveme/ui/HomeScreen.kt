@@ -179,7 +179,7 @@ fun HomeScreen(
         }
 
         item {
-            EmergencyStrip(onCall = { Intents.dial(context, it) })
+            EmergencyHeroCards(onCall = { Intents.dial(context, it) })
         }
 
         item {

@@ -19,6 +19,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("guard_enabled", false)
         set(value) = sp.edit().putBoolean("guard_enabled", value).apply()
 
+    var onboardingDone: Boolean
+        get() = sp.getBoolean("onboarding_done", false)
+        set(value) = sp.edit().putBoolean("onboarding_done", value).apply()
+
     var crashDetection: Boolean
         get() = sp.getBoolean("crash_detection", false)
         set(value) = sp.edit().putBoolean("crash_detection", value).apply()

@@ -1,7 +1,15 @@
 package com.mo.saveme.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,9 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +47,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -49,6 +61,7 @@ import com.mo.saveme.data.Prefs
 import com.mo.saveme.data.ServiceType
 import com.mo.saveme.data.Services
 import com.mo.saveme.util.Intents
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class UiMessage(
@@ -84,9 +97,7 @@ fun AssistantScreen(
         input = ""
         sending = true
         scope.launch {
-            val history = messages
-                .filter { !it.failed }
-                .dropLast(1)
+            val history = messages.filter { !it.failed }.dropLast(1)
                 .map { ChatMessage(it.fromUser, it.text) }
             val result = GroqClient.ask(prefs.groqKey, Prompts.system, history, trimmed)
             result.onSuccess { reply ->
@@ -123,7 +134,7 @@ fun AssistantScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(10.dp))
-        EmergencyStrip(onCall = { Intents.dial(context, it) })
+        EmergencyHeroCards(onCall = { Intents.dial(context, it) })
         Spacer(Modifier.height(10.dp))
 
         LazyColumn(
@@ -135,11 +146,18 @@ fun AssistantScreen(
         ) {
             if (messages.isEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(Modifier.height(12.dp))
+                        PulsingOrb()
+                        Spacer(Modifier.height(12.dp))
                         InfoCard(
                             title = "اسألني في أي حاجة مستعجلة",
                             body = "أعراض، إسعافات أولية، تصرف آمن في حادثة، أو «أعرف أنهي خدمة أحتاج» وأنا أرشحلك الخدمة وأقرب مكان."
                         )
+                        Spacer(Modifier.height(8.dp))
                         listOf(
                             "حاسس بألم في صدري وضيق نفس",
                             "حادثة عربية وفي حد مصاب",
@@ -147,7 +165,9 @@ fun AssistantScreen(
                             "محتاج أعرف أنهي خدمة أروحلها"
                         ).forEach { suggestion ->
                             Surface(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 onClick = { send(suggestion) }
@@ -165,6 +185,7 @@ fun AssistantScreen(
 
             items(messages.size) { index ->
                 val message = messages[index]
+                val isLatestAssistant = !message.fromUser && index == messages.lastIndex
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -182,11 +203,19 @@ fun AssistantScreen(
                         },
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     ) {
-                        Text(
-                            text = message.text,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        if (isLatestAssistant) {
+                            TypewriterText(
+                                text = message.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        } else {
+                            Text(
+                                text = message.text,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
                     val service = Services.byId(message.serviceId)
                     if (service != null) {
@@ -213,12 +242,8 @@ fun AssistantScreen(
             if (sending) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.width(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        PulsingOrb(size = 34.dp)
+                        Spacer(Modifier.width(10.dp))
                         Text("بيفكر...", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -258,4 +283,63 @@ fun AssistantScreen(
             }
         }
     }
+}
+
+/** Two soft rings breathing behind a solid dot: the assistant is thinking. */
+@Composable
+fun PulsingOrb(size: androidx.compose.ui.unit.Dp = 64.dp) {
+    val transition = rememberInfiniteTransition(label = "orb")
+    val scale by transition.animateFloat(
+        initialValue = 0.82f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orbScale"
+    )
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orbAlpha"
+    )
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    this.alpha = alpha
+                }
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
+        )
+        Box(
+            Modifier
+                .size(size * 0.42f)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+/** Reveals the answer as if it were being typed, so the screen never looks frozen. */
+@Composable
+fun TypewriterText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    var shown by remember(text) { mutableStateOf(0) }
+    LaunchedEffect(text) {
+        val step = (text.length / 70).coerceAtLeast(1)
+        var index = 0
+        while (index < text.length) {
+            index += step
+            shown = index.coerceAtMost(text.length)
+            delay(18)
+        }
+    }
+    Text(text = text.take(shown), style = style, modifier = modifier)
 }

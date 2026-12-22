@@ -1,21 +1,31 @@
 package com.mo.saveme.ui
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,11 +104,23 @@ private fun SosContent(number: String, trustedContact: String, onCancel: () -> U
             called = true
             CloudSync.logEvent(context, "sos_call", mapOf("number" to number))
             Intents.call(context, number)
+            haptic(context)
         } else {
             delay(1000)
             secondsLeft -= 1
         }
     }
+
+    val progress by animateFloatAsState(
+        targetValue = if (called) 1f else (5 - secondsLeft) / 5f,
+        animationSpec = tween(900),
+        label = "countdown"
+    )
+    val successScale by animateFloatAsState(
+        targetValue = if (called) 1f else 0.4f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "successScale"
+    )
 
     Column(
         modifier = Modifier
@@ -104,34 +129,67 @@ private fun SosContent(number: String, trustedContact: String, onCancel: () -> U
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = "🚑", fontSize = 44.sp)
-        Spacer(Modifier.height(8.dp))
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.size(190.dp)) {
+                val stroke = 14.dp.toPx()
+                drawArc(
+                    color = Color(0x44FFFFFF),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = Color.White,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+            if (called) {
+                Text(
+                    text = "✓",
+                    fontSize = 62.sp,
+                    color = Color.White,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = successScale
+                        scaleY = successScale
+                        alpha = successScale.coerceIn(0f, 1f)
+                    }
+                )
+            } else {
+                Text(
+                    text = "$secondsLeft",
+                    fontSize = 62.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
         Text(
-            text = if (called) "جاري الاتصال" else "استغاثة",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Black,
-            color = Color.White
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (called) "فتحنا الاتصال بـ $number" else "هنتصل بـ $number خلال $secondsLeft ثانية",
+            text = if (called) "جاري الاتصال بـ $number" else "هنتصل بـ $number",
             style = MaterialTheme.typography.titleMedium,
             color = Color(0xFFFFDADA),
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(16.dp))
-        LinearProgressIndicator(
-            progress = { if (called) 1f else (5 - secondsLeft) / 5f },
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            trackColor = Color(0x55FFFFFF)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (called) "سيب المكالمة تكمل — الإسعاف بيحدد موقعك منها" else "اضغط إلغاء لو مش محتاج",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xCCFFDADA),
+            textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(28.dp))
+
+        Spacer(Modifier.height(26.dp))
         Button(
             onClick = {
                 called = true
                 CloudSync.logEvent(context, "sos_call_manual", mapOf("number" to number))
                 Intents.call(context, number)
+                haptic(context)
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -190,12 +248,21 @@ private fun SosContent(number: String, trustedContact: String, onCancel: () -> U
         ) {
             Text("إلغاء", color = Color.White)
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "لو الحالة خطيرة ومش قادر تتكلم، سيب المكالمة تكمل — الإسعاف بيحدد موقعك من المكالمة نفسها.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color(0xCCFFDADA),
-            textAlign = TextAlign.Center
-        )
+    }
+}
+
+private fun haptic(context: Context) {
+    try {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator != null && vibrator.hasVibrator()) {
+            vibrator.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    } catch (e: Exception) {
+        // haptics are a nicety
     }
 }

@@ -4,8 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.ReportProblem
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -56,9 +71,12 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("رجوع") }
+            TextButton(onClick = onBack) {
+                Icon(Icons.Filled.ChevronLeft, contentDescription = null)
+                Text("رجوع")
+            }
             Text(
                 "الإعدادات",
                 style = MaterialTheme.typography.titleLarge,
@@ -66,205 +84,215 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
             )
         }
 
-        SectionTitle("مفتاح المساعد (Groq)")
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = groqKey,
-            onValueChange = { groqKey = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Groq API key") },
-            placeholder = { Text(if (BuildConfig.GROQ_API_KEY.isNotBlank()) "فيه مفتاح جاهز من البناء" else "gsk_...") },
-            visualTransformation = PasswordVisualTransformation(),
-            shape = RoundedCornerShape(14.dp),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                prefs.groqKey = groqKey
-                savedFlash = true
-            }) { Text("حفظ المفتاح") }
-            if (prefs.hasOwnGroqKey) {
-                TextButton(onClick = {
-                    prefs.groqKey = ""
-                    groqKey = ""
-                }) { Text("امسح المفتاح") }
-            }
-        }
-        Text(
-            when {
-                savedFlash -> "اتحفظ."
-                prefs.hasOwnGroqKey -> "مفتاحك محفوظ على الجهاز."
-                BuildConfig.GROQ_API_KEY.isNotBlank() -> "شغال بمفتاح مدمج في نسخة البناء. تقدر تحط مفتاحك هنا لو حبيت."
-                else -> "مفيش مفتاح. المساعد مش هيشتغل غير لما تحط مفتاح."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(18.dp))
-        SectionTitle("أرقامك")
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = sosNumber,
-            onValueChange = { sosNumber = it; prefs.sosNumber = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("رقم الاستغاثة الافتراضي") },
-            shape = RoundedCornerShape(14.dp),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = contact,
-            onValueChange = { contact = it; prefs.trustedContact = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("رقم شخص تثق فيه (اختياري)") },
-            shape = RoundedCornerShape(14.dp),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-        )
-
-        Spacer(Modifier.height(18.dp))
-        SectionTitle("وضع الاستعداد")
-        Spacer(Modifier.height(6.dp))
-        ToggleRow(
-            title = "إشعار Save Me على شاشة القفل",
-            body = "بيفضل ظاهر وفيه زرار استغاثة وزرار خدمات، من غير ما تفتح التطبيق.",
-            checked = guardOn,
-            onChange = { value ->
-                guardOn = value
-                prefs.guardEnabled = value
-                if (value) GuardService.start(context) else GuardService.stop(context)
-            }
-        )
-        ToggleRow(
-            title = "كشف الصدمات",
-            body = "لو حسّينا بصدمة قوية، التطبيق ينبّهك على شاشة القفل. تجريبي ومش دقيق زي أجهزة الطوارئ.",
-            checked = crashOn,
-            onChange = { value ->
-                crashOn = value
-                prefs.crashDetection = value
-                if (guardOn) GuardService.start(context)
-            }
-        )
-
-        Spacer(Modifier.height(18.dp))
-        SectionTitle("الأذونات")
-        Spacer(Modifier.height(6.dp))
-        PermissionRow(
-            title = "الإشعارات",
-            state = if (Notifications.canPostNotifications(context)) "مسموح" else "مقفول",
-            action = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    )
+        GroupCard {
+            SectionTitle("المساعد")
+            Spacer(Modifier.height(8.dp))
+            SettingsRow(
+                icon = Icons.Filled.Key,
+                tint = Color(0xFF9C6BFF),
+                title = "مفتاح Groq",
+                subtitle = when {
+                    prefs.hasOwnGroqKey -> "مفتاحك محفوظ على الجهاز"
+                    BuildConfig.GROQ_API_KEY.isNotBlank() -> "شغال بمفتاح مدمج في البناء"
+                    else -> "مش متسجل"
+                }
+            )
+            OutlinedTextField(
+                value = groqKey,
+                onValueChange = { groqKey = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Groq API key") },
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
+            )
+            Spacer(Modifier.height(8.dp))
+            Row {
+                Button(onClick = {
+                    prefs.groqKey = groqKey
+                    savedFlash = true
+                }) { Text(if (savedFlash) "اتحفظ ✓" else "حفظ المفتاح") }
+                if (prefs.hasOwnGroqKey) {
+                    TextButton(onClick = {
+                        prefs.groqKey = ""
+                        groqKey = ""
+                        savedFlash = false
+                    }) { Text("امسح") }
                 }
             }
-        )
-        PermissionRow(
-            title = "التنبيه الكامل على شاشة القفل",
-            state = if (Notifications.canUseFullScreenIntent(context)) "مسموح" else "محتاج تفعيل",
-            action = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    try {
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
+            SectionTitle("أرقامك")
+            Spacer(Modifier.height(6.dp))
+            SettingsRow(
+                icon = Icons.Filled.Phone,
+                tint = Color(0xFF35D07F),
+                title = "رقم الاستغاثة",
+                subtitle = "الافتراضي $sosNumber"
+            )
+            OutlinedTextField(
+                value = sosNumber,
+                onValueChange = { sosNumber = it; prefs.sosNumber = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("رقم الاستغاثة الافتراضي") },
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = contact,
+                onValueChange = { contact = it; prefs.trustedContact = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("رقم شخص تثق فيه (اختياري)") },
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
+            SectionTitle("وضع الاستعداد")
+            Spacer(Modifier.height(4.dp))
+            SettingsRow(
+                icon = Icons.Filled.Bolt,
+                tint = Color(0xFFFFC53D),
+                title = "إشعار Save Me على شاشة القفل",
+                subtitle = "زرار استغاثة وزرار خدمات من غير ما تفتح التطبيق",
+                trailing = {
+                    ToggleSwitch(checked = guardOn) { value ->
+                        guardOn = value
+                        prefs.guardEnabled = value
+                        if (value) GuardService.start(context) else GuardService.stop(context)
+                    }
+                }
+            )
+            SettingsRow(
+                icon = Icons.Filled.ReportProblem,
+                tint = Color(0xFFFF6B6B),
+                title = "كشف الصدمات",
+                subtitle = "تنبيه تجريبي لو حسّينا بصدمة قوية",
+                trailing = {
+                    ToggleSwitch(checked = crashOn) { value ->
+                        crashOn = value
+                        prefs.crashDetection = value
+                        if (guardOn) GuardService.start(context)
+                    }
+                }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
+            SectionTitle("الأذونات")
+            Spacer(Modifier.height(4.dp))
+            SettingsRow(
+                icon = Icons.Filled.Notifications,
+                tint = Color(0xFF4DA3FF),
+                title = "الإشعارات",
+                subtitle = if (Notifications.canPostNotifications(context)) "مسموح" else "مقفول — لازم تفتحه",
+                trailing = { Chevron() },
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         context.startActivity(
-                            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-                                .setData(Uri.parse("package:${context.packageName}"))
-                        )
-                    } catch (e: Exception) {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData(Uri.parse("package:${context.packageName}"))
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                         )
                     }
                 }
-            }
-        )
-        PermissionRow(
-            title = "الموقع في الخلفية",
-            state = "من إعدادات التطبيق",
-            action = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                        .setData(Uri.parse("package:${context.packageName}"))
-                )
-            }
-        )
+            )
+            SettingsRow(
+                icon = Icons.Filled.Lock,
+                tint = Color(0xFFFF9F45),
+                title = "التنبيه الكامل على شاشة القفل",
+                subtitle = if (Notifications.canUseFullScreenIntent(context)) "مسموح" else "محتاج تفعيل",
+                trailing = { Chevron() },
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                                    .setData(Uri.parse("package:${context.packageName}"))
+                            )
+                        } catch (e: Exception) {
+                            openAppSettings(context)
+                        }
+                    } else {
+                        openAppSettings(context)
+                    }
+                }
+            )
+            SettingsRow(
+                icon = Icons.Filled.LocationOn,
+                tint = Color(0xFF35D07F),
+                title = "الموقع في الخلفية",
+                subtitle = "من إعدادات التطبيق",
+                trailing = { Chevron() },
+                onClick = { openAppSettings(context) }
+            )
+        }
 
-        Spacer(Modifier.height(18.dp))
-        SectionTitle("إيه اللي بيشتغل فين")
-        Spacer(Modifier.height(6.dp))
-        InfoCard(
-            title = "شاشة القفل — بصراحة",
-            body = "أندرويد 10+ بيمنع أي تطبيق يفتح نفسه فوق القفل غير المكالمات والمنبهات.\n" +
-                "• اللي بيشتغل على أندرويد القياسي: إشعار Save Me الثابت على شاشة القفل، وبزرار واحد تفتح الاستغاثة أو الخدمات؛ والتنبيه الكامل (full-screen) لما إذنه يكون مفتوح.\n" +
-                "• اللي بيعتمد على الشركة المصنعة: صف الاختصارات اللي تحت الشاشة (الشورت كت) بتحدده الشركة مش التطبيق؛ وكذلك إظهار مفاتيح الإعدادات السريعة على شاشة القفل. لو مش ظاهر عندك، ضيف اختصار Save Me من إعدادات شاشة القفل عندك.\n" +
-                "• اللي بنعمله: بلاطة (Tile) في الإعدادات السريعة بزرار واحد، فبتوصل للخدمات من غير ما تفتح التطبيق كله."
-        )
-        Spacer(Modifier.height(10.dp))
-        InfoCard(
-            title = "حالة المفاتيح",
-            body = buildString {
-                append("الخرائط: OpenStreetMap + MapLibre (مجاني، بدون مفتاح)")
-                append("\nGroq: ")
-                append(if (prefs.groqKey.isBlank()) "مش متسجل" else "جاهز")
-                append("\nFirebase: ")
-                append(if (BuildConfig.FIREBASE_CONFIGURED) "متهيّأ" else "مش متهيّأ (السحابة مقفولة، والتطبيق شغال عادي)")
-            }
-        )
-
-        Spacer(Modifier.height(10.dp))
-        InfoCard(
-            title = "عن التطبيق",
-            body = "Save Me نسخة 1.0 — فكرة Mo. بيدلك على أقرب مكان يقدم الخدمة اللي محتاجها، وبيساعدك تفهم حالتك. مش جهة طوارئ، ومش بيبعت إسعاف، ومش بديل عن مكالمة 123."
-        )
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
+            SectionTitle("إيه اللي بيشتغل فين")
+            Spacer(Modifier.height(8.dp))
+            InfoCard(
+                title = "شاشة القفل — بصراحة",
+                body = "أندرويد 10+ بيمنع أي تطبيق يفتح نفسه فوق القفل غير المكالمات والمنبهات.\n" +
+                    "• اللي بيشتغل على أندرويد القياسي: إشعار Save Me الثابت على شاشة القفل، وبزرار واحد تفتح الاستغاثة أو الخدمات؛ والتنبيه الكامل لما إذنه يكون مفتوح.\n" +
+                    "• اللي بيعتمد على الشركة المصنعة: صف الاختصارات اللي تحت الشاشة بتحدده الشركة مش التطبيق؛ وكذلك إظهار مفاتيح الإعدادات السريعة على شاشة القفل.\n" +
+                    "• اللي بنعمله: بلاطة (Tile) في الإعدادات السريعة، فبتوصل للخدمات من غير ما تفتح التطبيق كله."
+            )
+            Spacer(Modifier.height(8.dp))
+            InfoCard(
+                title = "حالة المفاتيح",
+                body = buildString {
+                    append("الخرائط: OpenStreetMap + MapLibre (مجاني، بدون مفتاح)")
+                    append("\nGroq: ")
+                    append(if (prefs.groqKey.isBlank()) "مش متسجل" else "جاهز")
+                    append("\nFirebase: ")
+                    append(if (BuildConfig.FIREBASE_CONFIGURED) "متهيّأ" else "مش متهيّأ (السحابة مقفولة، والتطبيق شغال عادي)")
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+            InfoCard(
+                title = "عن التطبيق",
+                body = "Save Me نسخة 1.1 — فكرة Mo. بيدلك على أقرب مكان يقدم الخدمة اللي محتاجها، وبيساعدك تفهم حالتك. مش جهة طوارئ، ومش بيبعت إسعاف، ومش بديل عن مكالمة 123."
+            )
+        }
 
         Spacer(Modifier.height(30.dp))
     }
 }
 
 @Composable
-private fun ToggleRow(
-    title: String,
-    body: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(
-                body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Column(modifier = Modifier.padding(14.dp), content = content)
     }
 }
 
 @Composable
-private fun PermissionRow(title: String, state: String, action: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            state,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        TextButton(onClick = action) { Text("افتح") }
-    }
+private fun Chevron() {
+    Icon(
+        Icons.Filled.ChevronLeft,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+private fun openAppSettings(context: android.content.Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.parse("package:${context.packageName}"))
+    )
 }
