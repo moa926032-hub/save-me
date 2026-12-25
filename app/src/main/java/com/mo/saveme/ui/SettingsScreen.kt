@@ -21,6 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -51,12 +54,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mo.saveme.BuildConfig
+import com.mo.saveme.data.AuthStore
 import com.mo.saveme.data.Prefs
 import com.mo.saveme.service.GuardService
 import com.mo.saveme.service.Notifications
 
 @Composable
-fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
+fun SettingsScreen(prefs: Prefs, onBack: () -> Unit, onLock: () -> Unit = {}) {
     val context = LocalContext.current
     var groqKey by remember { mutableStateOf(if (prefs.hasOwnGroqKey) prefs.groqKey else "") }
     var sosNumber by remember { mutableStateOf(prefs.sosNumber) }
@@ -64,6 +68,12 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
     var guardOn by remember { mutableStateOf(prefs.guardEnabled) }
     var crashOn by remember { mutableStateOf(prefs.crashDetection) }
     var savedFlash by remember { mutableStateOf(false) }
+    val auth = remember { AuthStore(context) }
+    var biometricOn by remember { mutableStateOf(auth.biometricEnabled) }
+    var fullName by remember { mutableStateOf(prefs.fullName) }
+    var bloodType by remember { mutableStateOf(prefs.bloodType) }
+    var allergies by remember { mutableStateOf(prefs.allergies) }
+    var conditions by remember { mutableStateOf(prefs.conditions) }
 
     Column(
         modifier = Modifier
@@ -233,6 +243,102 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
                 subtitle = "من إعدادات التطبيق",
                 trailing = { Chevron() },
                 onClick = { openAppSettings(context) }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
+            SectionTitle("بطاقة الطوارئ")
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "بتظهر على شاشة الاستغاثة عشان اللي يساعدك يعرفها من غير ما يسأل.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = fullName,
+                onValueChange = { fullName = it; prefs.fullName = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("الاسم") },
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = bloodType,
+                onValueChange = { bloodType = it; prefs.bloodType = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("فصيلة الدم (مثال O+)") },
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = allergies,
+                onValueChange = { allergies = it; prefs.allergies = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("حساسية من أدوية أو أكل") },
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = conditions,
+                onValueChange = { conditions = it; prefs.conditions = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("أمراض مزمنة أو أدوية بتاخدها") },
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
+            SectionTitle("الأمان")
+            Spacer(Modifier.height(4.dp))
+            SettingsRow(
+                icon = Icons.Filled.Fingerprint,
+                tint = Color(0xFF35D07F),
+                title = "فتح بالبصمة",
+                subtitle = if (biometricOn) "مفعّل" else "مقفول — بيفتح بالرقم السري",
+                trailing = {
+                    ToggleSwitch(checked = biometricOn) { value ->
+                        val activity = context as? androidx.fragment.app.FragmentActivity
+                        if (value && activity != null && biometricAvailable(activity)) {
+                            promptBiometric(
+                                activity = activity,
+                                title = "تفعيل البصمة",
+                                subtitle = "بصمة إيدك تفضل على تليفونك",
+                                onSuccess = {
+                                    auth.biometricEnabled = true
+                                    biometricOn = true
+                                },
+                                onFail = { }
+                            )
+                        } else {
+                            auth.biometricEnabled = false
+                            biometricOn = false
+                        }
+                    }
+                }
+            )
+            SettingsRow(
+                icon = Icons.Filled.Security,
+                tint = Color(0xFF4DA3FF),
+                title = "اقفل التطبيق دلوقتي",
+                subtitle = "هيطلب البصمة أو الرقم السري تاني",
+                trailing = { Chevron() },
+                onClick = onLock
+            )
+            SettingsRow(
+                icon = Icons.Filled.Logout,
+                tint = Color(0xFFFF6B6B),
+                title = "تسجيل خروج",
+                subtitle = "بيمسح الرقم السري ويرجّعك لشاشة التسجيل",
+                trailing = { Chevron() },
+                onClick = {
+                    auth.clear()
+                    onLock()
+                }
             )
         }
 

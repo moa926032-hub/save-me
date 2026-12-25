@@ -27,6 +27,26 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("crash_detection", false)
         set(value) = sp.edit().putBoolean("crash_detection", value).apply()
 
+    var fullName: String
+        get() = sp.getString("full_name", "") ?: ""
+        set(value) = sp.edit().putString("full_name", value.trim()).apply()
+
+    var bloodType: String
+        get() = sp.getString("blood_type", "") ?: ""
+        set(value) = sp.edit().putString("blood_type", value.trim()).apply()
+
+    var allergies: String
+        get() = sp.getString("allergies", "") ?: ""
+        set(value) = sp.edit().putString("allergies", value.trim()).apply()
+
+    var conditions: String
+        get() = sp.getString("conditions", "") ?: ""
+        set(value) = sp.edit().putString("conditions", value.trim()).apply()
+
+    var autoSmsOnSos: Boolean
+        get() = sp.getBoolean("auto_sms_sos", false)
+        set(value) = sp.edit().putBoolean("auto_sms_sos", value).apply()
+
     var sosNumber: String
         get() = sp.getString("sos_number", "123") ?: "123"
         set(value) = sp.edit().putString("sos_number", value.trim()).apply()

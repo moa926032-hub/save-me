@@ -85,6 +85,7 @@ class SosActivity : ComponentActivity() {
                 SosContent(
                     number = number,
                     trustedContact = prefs.trustedContact,
+                    prefs = prefs,
                     onCancel = { finish() }
                 )
             }
@@ -93,7 +94,12 @@ class SosActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SosContent(number: String, trustedContact: String, onCancel: () -> Unit) {
+private fun SosContent(
+    number: String,
+    trustedContact: String,
+    prefs: Prefs,
+    onCancel: () -> Unit
+) {
     val context = LocalContext.current
     var secondsLeft by remember { mutableStateOf(5) }
     var called by remember { mutableStateOf(false) }
@@ -168,6 +174,8 @@ private fun SosContent(number: String, trustedContact: String, onCancel: () -> U
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        EmergencyCard(prefs)
         Spacer(Modifier.height(14.dp))
         Text(
             text = if (called) "جاري الاتصال بـ $number" else "هنتصل بـ $number",
@@ -264,5 +272,43 @@ private fun haptic(context: Context) {
         }
     } catch (e: Exception) {
         // haptics are a nicety
+    }
+}
+
+/** Name, blood type, allergies and conditions: what a helper needs at a glance. */
+@Composable
+private fun EmergencyCard(prefs: Prefs) {
+    val lines = buildList {
+        if (prefs.fullName.isNotBlank()) add("الاسم: ${prefs.fullName}")
+        if (prefs.bloodType.isNotBlank()) add("فصيلة الدم: ${prefs.bloodType}")
+        if (prefs.allergies.isNotBlank()) add("حساسية: ${prefs.allergies}")
+        if (prefs.conditions.isNotBlank()) add("حالة مزمنة: ${prefs.conditions}")
+        if (prefs.trustedContact.isNotBlank()) add("شخص للتواصل: ${prefs.trustedContact}")
+    }
+    if (lines.isEmpty()) return
+    androidx.compose.material3.Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = Color(0x33FFFFFF)
+        ),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                "بطاقة الطوارئ",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFFFFDADA)
+            )
+            Spacer(Modifier.height(4.dp))
+            lines.forEach { line ->
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White
+                )
+            }
+        }
     }
 }
