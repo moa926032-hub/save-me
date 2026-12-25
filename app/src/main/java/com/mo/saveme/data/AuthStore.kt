@@ -26,9 +26,8 @@ class AuthStore(context: Context) {
         get() = sp.getBoolean("biometric_enabled", false)
         set(value) = sp.edit().putBoolean("biometric_enabled", value).apply()
 
-    var pinLength: Int
+    val pinLength: Int
         get() = sp.getInt("pin_length", 4)
-        private set
 
     fun setPin(pin: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
